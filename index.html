@@ -53,293 +53,211 @@
       th, td { padding: 0.7rem 0.4rem; }
       th { width: 34%; }
     }
+  
+
+    .filters { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1rem 0; }
+    .filters label { display: grid; gap: .25rem; font-weight: 600; }
+    input, select, button { font: inherit; max-width: 100%; padding: .4rem; }
+    .timeline { list-style: none; padding: 0 0 0 1rem; border-left: 2px solid #52677b; }
+    .timeline li { margin: 0 0 1rem; padding: .8rem; border: 1px solid #d5dde5; border-radius: .5rem; }
+    .timeline h3 { margin: 0 0 .4rem; }
+    .timeline dl { margin: 0; }
+    .timeline dl div { margin: .35rem 0; }
+    @media (max-width: 25rem) { .filters label { width: 100%; } }
   </style>
 </head>
 <body>
   <main>
-    <h1>Patient record</h1>
-
-    <section id="signed-out" aria-labelledby="signed-out-heading">
-      <h2 id="signed-out-heading">Sign in to view your record</h2>
-      <p>Open your patient record through the SMART sandbox.</p>
-      <ul>
-        <li><a href="./launch.html">Sign in</a></li>
-        <li><a href="./health.html">Health check</a></li>
-      </ul>
+    <h1 id="page-title">Patient record</h1>
+    <section id="signed-out">
+      <h2>Sign in to view your record</h2>
+      <ul><li><a href="./launch.html">Sign in</a></li><li><a href="./health.html">Health check</a></li></ul>
     </section>
-
-    <section id="loading" aria-live="polite" hidden>
-      <h2>Loading your patient record</h2>
-      <p>Please wait while your identity and recent results load.</p>
-    </section>
-
-    <section id="record" aria-labelledby="identity-heading" hidden>
-      <h2 id="identity-heading">Your identity</h2>
+    <p id="loading" class="status" role="status" hidden>Loading your patient record…</p>
+    <section id="record" hidden>
+      <h2>Patient Information</h2>
       <dl class="identity">
-        <div><dt>Name</dt><dd id="patient-name">Not recorded</dd></div>
-        <div><dt>Gender</dt><dd id="patient-gender">Not recorded</dd></div>
-        <div><dt>Birth date</dt><dd id="patient-birth-date">Not recorded</dd></div>
-        <div><dt>Age</dt><dd id="patient-age">Not available</dd></div>
+        <div><dt>Name</dt><dd id="patient-name"></dd></div>
+        <div><dt>Gender</dt><dd id="patient-gender"></dd></div>
+        <div><dt>Birth date</dt><dd id="patient-birth-date"></dd></div>
+        <div><dt>Age</dt><dd id="patient-age"></dd></div>
       </dl>
-
-      <section aria-labelledby="results-heading">
-        <h2 id="results-heading">Recent results</h2>
-        <p id="results-status" class="status" role="status" hidden></p>
-        <table id="results-table" aria-label="Recent results">
-          <tbody>
-            <tr>
-              <th scope="row">Height</th>
-              <td><span id="height-value" class="result-value">Not recorded</span><span id="height-date" class="result-date" hidden></span></td>
-            </tr>
-            <tr>
-              <th scope="row">Blood pressure</th>
-              <td><span id="blood-pressure-value" class="result-value">Not recorded</span><span id="blood-pressure-date" class="result-date" hidden></span></td>
-            </tr>
-            <tr>
-              <th scope="row">HDL</th>
-              <td><span id="hdl-value" class="result-value">Not recorded</span><span id="hdl-date" class="result-date" hidden></span></td>
-            </tr>
-            <tr>
-              <th scope="row">LDL</th>
-              <td><span id="ldl-value" class="result-value">Not recorded</span><span id="ldl-date" class="result-date" hidden></span></td>
-            </tr>
-          </tbody>
-        </table>
+      <section>
+        <h2>Immunizations</h2>
+        <h3>Vaccines</h3>
+        <p>Immunization timeline, newest first.</p>
+        <div class="filters">
+          <label>From date <input id="from-date" type="date"></label>
+          <label>To date <input id="to-date" type="date"></label>
+          <label>Vaccine type <select id="type-filter"><option value="">All types</option></select></label>
+          <button id="clear-filters" type="button">Clear filters</button>
+        </div>
+        <p id="vaccine-status" class="status" role="status">Loading immunizations…</p>
+        <ol id="timeline" class="timeline" hidden></ol>
       </section>
-
       <p><a href="./" id="sign-out">Sign out</a></p>
     </section>
-
     <p id="error" class="error" role="alert" hidden></p>
   </main>
-
   <script>
+    var vaccines = [];
     var params = new URLSearchParams(location.search);
-    var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
-    var loading = document.getElementById("loading");
-    var signedOut = document.getElementById("signed-out");
-    var record = document.getElementById("record");
-    var errorBox = document.getElementById("error");
-    var clientReady = false;
-
-    if (cameBackFromAuth) {
-      signedOut.hidden = true;
-      loading.hidden = false;
+    var callback = params.has("code") || params.has("error") || params.has("state");
+    if (callback) {
+      document.getElementById("signed-out").hidden = true;
+      document.getElementById("loading").hidden = false;
     }
 
-    FHIR.oauth2.ready()
-      .then(function (client) {
-        clientReady = true;
-        signedOut.hidden = true;
-        loading.hidden = false;
-        return client.patient.read().then(function (patient) {
-          showPatient(patient);
-          return searchObservations(client, client.patient.id)
-            .then(showObservations)
-            .catch(showObservationError);
+    // Read the authorized Patient first, then request Immunizations so identity stays visible if the search fails.
+    FHIR.oauth2.ready().then(function (client) {
+      document.getElementById("signed-out").hidden = true;
+      document.getElementById("loading").hidden = false;
+      return client.patient.read().then(function (patient) {
+        showPatient(patient);
+        document.getElementById("loading").hidden = true;
+        document.getElementById("record").hidden = false;
+        return readVaccines(client, client.patient.id).then(function (items) {
+          vaccines = items;
+          populateTypes();
+          renderTimeline();
+        }).catch(function () {
+          document.getElementById("vaccine-status").textContent = "We could not load your immunizations. Please try again later.";
         });
-      })
-      .catch(function () {
-        loading.hidden = true;
-        if (cameBackFromAuth || clientReady) {
-          signedOut.hidden = true;
-          errorBox.hidden = false;
-          errorBox.textContent = "We could not load your patient record. Please sign in again.";
-        } else {
-          signedOut.hidden = false;
-        }
       });
+    }).catch(function () {
+      document.getElementById("loading").hidden = true;
+      if (callback || document.getElementById("signed-out").hidden) {
+        document.getElementById("signed-out").hidden = false;
+        document.getElementById("error").hidden = false;
+        document.getElementById("error").textContent = "We could not load your patient record. Please sign in again.";
+      }
+    });
 
     document.getElementById("sign-out").addEventListener("click", function (event) {
       event.preventDefault();
       sessionStorage.clear();
       location.href = "./";
     });
+    ["from-date", "to-date", "type-filter"].forEach(function (id) {
+      document.getElementById(id).addEventListener("change", renderTimeline);
+    });
+    document.getElementById("clear-filters").addEventListener("click", function () {
+      document.getElementById("from-date").value = "";
+      document.getElementById("to-date").value = "";
+      document.getElementById("type-filter").value = "";
+      renderTimeline();
+    });
 
-    // This reads the Patient resource returned for the signed-in patient and shows name, gender, birth date, and age before results load.
+    // Read Patient.name, gender and birthDate to show whose record is open.
     function showPatient(patient) {
-      document.getElementById("patient-name").textContent = formatName(patient);
-      document.getElementById("patient-gender").textContent = patient.gender ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1) : "Not recorded";
-      document.getElementById("patient-birth-date").textContent = patient.birthDate ? formatDate(patient.birthDate) : "Not recorded";
-      document.getElementById("patient-age").textContent = formatAge(patient.birthDate);
-      signedOut.hidden = true;
-      loading.hidden = true;
-      record.hidden = false;
-      var status = document.getElementById("results-status");
-      status.hidden = false;
-      status.textContent = "Loading recent results…";
-    }
-
-    // This requests only the signed-in patient's six requested LOINC codes; it reads Observation bundle entries, and the student should see those recent results.
-    function searchObservations(client, patientId) {
-      if (!patientId) return Promise.reject(new Error("The signed-in patient id is missing."));
-      var codes = "http://loinc.org|8302-2,http://loinc.org|85354-9,http://loinc.org|8480-6,http://loinc.org|8462-4,http://loinc.org|2085-9,http://loinc.org|13457-7";
-      var request = "Observation?patient=" + encodeURIComponent(patientId)
-        + "&code=" + encodeURIComponent(codes)
-        + "&_count=100&_sort=-date";
-      return client.request(request).then(function (bundle) {
-        return ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
-      });
-    }
-
-    // This reads Observation.code.coding, valueQuantity, component, effectiveDateTime, and issued, then fills the four requested rows or the no-match message.
-    function showObservations(observations) {
-      var height = mostRecentObservation(observations, "8302-2");
-      var hdl = mostRecentObservation(observations, "2085-9");
-      var ldl = mostRecentObservation(observations, "13457-7");
-      var pressurePanel = mostRecentObservation(observations, "85354-9");
-      var systolic = mostRecentObservation(observations, "8480-6");
-      var diastolic = mostRecentObservation(observations, "8462-4");
-      var systolicComponent = pressurePanel && componentForCode(pressurePanel, "8480-6");
-      var diastolicComponent = pressurePanel && componentForCode(pressurePanel, "8462-4");
-      var systolicPanelQuantity = quantityFrom(systolicComponent);
-      var diastolicPanelQuantity = quantityFrom(diastolicComponent);
-      var systolicQuantity = systolicPanelQuantity || quantityFrom(systolic);
-      var diastolicQuantity = diastolicPanelQuantity || quantityFrom(diastolic);
-
-      setResult("height", quantityFrom(height), resultDate(height), true);
-      setResult("hdl", quantityFrom(hdl), resultDate(hdl), true);
-      setResult("ldl", quantityFrom(ldl), resultDate(ldl), true);
-      document.getElementById("blood-pressure-value").textContent = formatBloodPressure(systolicQuantity, diastolicQuantity);
-      var systolicDate = systolicPanelQuantity && resultDate(pressurePanel) ? resultDate(pressurePanel) : resultDate(systolic);
-      var diastolicDate = diastolicPanelQuantity && resultDate(pressurePanel) ? resultDate(pressurePanel) : resultDate(diastolic);
-      var dates = [];
-      var formattedSystolicDate = systolicDate ? formatDate(systolicDate) : "";
-      var formattedDiastolicDate = diastolicDate ? formatDate(diastolicDate) : "";
-      if (formattedSystolicDate) dates.push("Systolic result: " + formattedSystolicDate);
-      if (formattedDiastolicDate) dates.push("Diastolic result: " + formattedDiastolicDate);
-      var pressureDate = formattedSystolicDate && formattedSystolicDate === formattedDiastolicDate
-        ? "Result date: " + formattedSystolicDate
-        : dates.join(" · ");
-      setDateLabel("blood-pressure", pressureDate);
-
-      var status = document.getElementById("results-status");
-      if (!observations.length) {
-        status.hidden = false;
-        status.textContent = "This sandbox patient has no matching observations.";
-      } else {
-        status.hidden = true;
-        status.textContent = "";
-      }
-    }
-
-    // This displays a plain-language Observation search error while keeping the Patient identity visible.
-    function showObservationError() {
-      var status = document.getElementById("results-status");
-      status.hidden = false;
-      status.textContent = "Recent results could not be loaded. Please try again later.";
-      document.getElementById("results-table").hidden = true;
-    }
-
-    // This checks Observation.code.coding and the effectiveDateTime or issued field; the student should see the newest matching result for one LOINC code.
-    function mostRecentObservation(observations, code) {
-      var latest = null;
-      var latestTime = -Infinity;
-      observations.forEach(function (observation) {
-        if (!hasLoincCode(observation.code, code)) return;
-        var dateValue = observation.effectiveDateTime || observation.issued;
-        var time = dateValue ? Date.parse(dateValue) : NaN;
-        var timestamp = Number.isNaN(time) ? -Infinity : time;
-        if (!latest || timestamp > latestTime) {
-          latest = observation;
-          latestTime = timestamp;
-        }
-      });
-      return latest;
-    }
-
-    // This reads code.coding for the exact LOINC code; the student should see the observation placed in its matching row.
-    function hasLoincCode(codeableConcept, code) {
-      var coding = codeableConcept && Array.isArray(codeableConcept.coding) ? codeableConcept.coding : [];
-      return coding.some(function (item) { return item.system === "http://loinc.org" && item.code === code; });
-    }
-
-    // This reads a blood pressure Observation.component entry and its valueQuantity; the student should see the panel's systolic or diastolic number.
-    function componentForCode(observation, code) {
-      var components = Array.isArray(observation.component) ? observation.component : [];
-      for (var index = 0; index < components.length; index += 1) {
-        if (hasLoincCode(components[index].code, code)) return components[index];
-      }
-      return null;
-    }
-
-    // This reads valueQuantity.value and unit (or code) from an Observation or component; the student should see the recorded measurement and unit.
-    function quantityFrom(resource) {
-      return resource && resource.valueQuantity && resource.valueQuantity.value != null ? resource.valueQuantity : null;
-    }
-
-    // This reads a FHIR Quantity value and unit; the student should see both together, with two decimal places for height and cholesterol.
-    function formatQuantity(quantity, twoDecimals) {
-      if (!quantity || quantity.value == null) return "Not recorded";
-      var unit = quantity.unit || quantity.code || "";
-      var value = twoDecimals
-        ? Number(quantity.value).toFixed(2)
-        : String(quantity.value);
-      return value + (unit ? " " + unit : "");
-    }
-
-    // This reads systolic and diastolic valueQuantity values and units; the student should see blood pressure in systolic/diastolic order.
-    function formatBloodPressure(systolic, diastolic) {
-      if (!systolic && !diastolic) return "Not recorded";
-      var systolicUnit = systolic && (systolic.unit || systolic.code || "");
-      var diastolicUnit = diastolic && (diastolic.unit || diastolic.code || "");
-      if (systolic && diastolic && systolicUnit && systolicUnit === diastolicUnit) {
-        return String(systolic.value) + "/" + String(diastolic.value) + " " + systolicUnit;
-      }
-      return formatQuantity(systolic) + " / " + formatQuantity(diastolic);
-    }
-
-    // This reads effectiveDateTime first and issued second; the student should see the date attached to each result when one is available.
-    function resultDate(observation) {
-      return observation && (observation.effectiveDateTime || observation.issued) || "";
-    }
-
-    // This reads the selected quantity and date and updates one result row; the student should see the number, unit, and date when available.
-    function setResult(id, quantity, dateValue, twoDecimals) {
-      document.getElementById(id + "-value").textContent = formatQuantity(quantity, twoDecimals);
-      setDateLabel(id, dateValue ? "Result date: " + formatDate(dateValue) : "");
-    }
-
-    // This puts a result date in its visible label or hides the label when no date is recorded.
-    function setDateLabel(id, label) {
-      var dateNode = document.getElementById(id + "-date");
-      dateNode.textContent = label;
-      dateNode.hidden = !label;
-    }
-
-    // This reads the Patient.name list and its text, given, and family fields; the student should see a safe name or “Name not recorded.”
-    function formatName(patient) {
-      var names = patient && Array.isArray(patient.name) ? patient.name : [];
-      var name = names.filter(function (item) { return item && item.use === "official"; })[0] || names[0];
-      if (!name) return "Name not recorded";
-      if (name.text) return name.text;
-      var given = Array.isArray(name.given) ? name.given.filter(Boolean).join(" ") : "";
-      return (given + " " + (name.family || "")).trim() || "Name not recorded";
-    }
-
-    // This reads the Patient.birthDate and calculates age only from a full date; the student should see the age in years or “Not available.”
-    function formatAge(birthDate) {
-      if (!birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return "Not available";
-      var parts = birthDate.split("-").map(Number);
-      var birth = new Date(parts[0], parts[1] - 1, parts[2]);
-      if (birth.getFullYear() !== parts[0] || birth.getMonth() !== parts[1] - 1 || birth.getDate() !== parts[2]) return "Not available";
+      var names = Array.isArray(patient.name) ? patient.name : [];
+      var name = names.find(function (n) { return n && n.use === "official"; }) || names[0] || {};
+      var label = name.text || ([].concat(Array.isArray(name.given) ? name.given : [], name.family || []).filter(Boolean).join(" ")) || "Not recorded";
+      document.getElementById("page-title").textContent = label;
+      document.getElementById("patient-name").textContent = label;
+      document.getElementById("patient-gender").textContent = patient.gender || "Not recorded";
+      document.getElementById("patient-birth-date").textContent = patient.birthDate || "Not recorded";
+      var birth = /^\d{4}-\d{2}-\d{2}$/.test(patient.birthDate || "") ? patient.birthDate : "";
       var today = new Date();
-      var age = today.getFullYear() - parts[0];
-      if (today.getMonth() < parts[1] - 1 || (today.getMonth() === parts[1] - 1 && today.getDate() < parts[2])) age -= 1;
-      return age + " years";
+      var age = birth ? today.getFullYear() - Number(birth.slice(0, 4)) : null;
+      var monthDay = String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
+      if (age !== null && monthDay < birth.slice(5)) age--;
+      document.getElementById("patient-age").textContent = age === null || age < 0 ? "Not available" : age + " years";
     }
 
-    // This reads a FHIR date string; the student should see a readable calendar date while the original date remains in the resource request.
-    function formatDate(value) {
-      if (!value) return "";
-      var dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-      var date = dateMatch
-        ? new Date(Number(dateMatch[1]), Number(dateMatch[2]) - 1, Number(dateMatch[3]))
-        : new Date(value);
-      if (Number.isNaN(date.getTime())) return value;
-      return new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" }).format(date);
+    // Request Immunization resources for the authorized patient and collect entries from each search page.
+    function readVaccines(client, patientId) {
+      if (!patientId) return Promise.reject(new Error("Patient id missing"));
+      var items = [];
+      function readPage(url) {
+        return client.request(url).then(function (bundle) {
+          (bundle.entry || []).forEach(function (entry) {
+            if (entry.resource && entry.resource.resourceType === "Immunization") items.push(entry.resource);
+          });
+          var next = (bundle.link || []).find(function (link) { return link.relation === "next"; });
+          return next && next.url ? readPage(next.url) : items;
+        });
+      }
+      return readPage("Immunization?patient=" + encodeURIComponent(patientId) + "&_count=100");
+    }
+
+    // Read vaccineCode text and coding to label and filter each vaccine type.
+    function vaccineType(item) {
+      var concept = item.vaccineCode || {};
+      var coding = (concept.coding || [])[0] || {};
+      return { key: (coding.system || "") + "|" + (coding.code || concept.text || ""),
+        code: coding.code || "Not recorded", name: concept.text || coding.display || coding.code || "Not recorded" };
+    }
+
+    // Read vaccineCode for the type selector so patients can choose a vaccine.
+    function populateTypes() {
+      var select = document.getElementById("type-filter");
+      var types = new Map();
+      vaccines.forEach(function (item) { var type = vaccineType(item); types.set(type.key, type.name); });
+      types.forEach(function (name, key) {
+        var option = document.createElement("option");
+        option.value = key;
+        option.textContent = name;
+        select.appendChild(option);
+      });
+    }
+
+    // Read occurrenceDateTime or occurrenceString for the date shown in the timeline.
+    function vaccineDate(item) {
+      return item.occurrenceDateTime || item.occurrenceString || "";
+    }
+
+    // Read dates and vaccine codes to filter and sort the patient's timeline.
+    function renderTimeline() {
+      var from = document.getElementById("from-date").value;
+      var to = document.getElementById("to-date").value;
+      var type = document.getElementById("type-filter").value;
+      var list = document.getElementById("timeline");
+      var status = document.getElementById("vaccine-status");
+      list.textContent = "";
+      var items = vaccines.filter(function (item) {
+        var date = item.occurrenceDateTime ? item.occurrenceDateTime.slice(0, 10) : "";
+        return (!type || vaccineType(item).key === type) && (!from || (date && date >= from)) && (!to || (date && date <= to));
+      }).sort(function (a, b) {
+        return (Date.parse(b.occurrenceDateTime) || 0) - (Date.parse(a.occurrenceDateTime) || 0);
+      });
+      items.forEach(function (item) { list.appendChild(vaccineCard(item)); });
+      list.hidden = !items.length;
+      status.hidden = !!items.length;
+      status.textContent = !vaccines.length ? "This sandbox patient has no matching observations." : "No vaccines match these filters.";
+    }
+
+    // Read vaccineCode, occurrence, location, performer, doseQuantity and protocolApplied to show each vaccination.
+    function vaccineCard(item) {
+      var type = vaccineType(item);
+      var li = document.createElement("li");
+      var heading = document.createElement("h3");
+      heading.textContent = type.name;
+      li.appendChild(heading);
+      var dl = document.createElement("dl");
+      var quantity = item.doseQuantity;
+      var dose = quantity && quantity.value != null ? String(quantity.value) + (quantity.unit || quantity.code ? " " + (quantity.unit || quantity.code) : "") : "Not recorded";
+      var numbers = (item.protocolApplied || []).map(function (p) { return p.doseNumberPositiveInt || p.doseNumberString; }).filter(Boolean);
+      var performers = (item.performer || []).map(function (p) { return p.actor && (p.actor.display || p.actor.reference); }).filter(Boolean);
+      var fields = [
+        ["Code", type.code], ["Date", vaccineDate(item)],
+        ["Location", item.location && (item.location.display || item.location.reference)],
+        ["Performer", performers.join(", ")], ["Dose number", numbers.join(", ")],
+        ["Dose quantity", dose], ["Status", item.status]
+      ];
+      fields.forEach(function (field) {
+        var row = document.createElement("div");
+        var dt = document.createElement("dt");
+        var dd = document.createElement("dd");
+        dt.textContent = field[0];
+        dd.textContent = field[1] || "Not recorded";
+        row.appendChild(dt);
+        row.appendChild(dd);
+        dl.appendChild(row);
+      });
+      li.appendChild(dl);
+      return li;
     }
   </script>
 </body>
 </html>
-
