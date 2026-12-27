@@ -57,8 +57,14 @@
     input, select, button { font: inherit; max-width: 100%; padding: .4rem; }
     main { max-width: 70rem; }
     .table-wrap { overflow-x: auto; }
-    .vaccine-table { table-layout: auto; }
-    .vaccine-table th { width: auto; background: #f1f5f8; }
+    .vaccine-table { table-layout: fixed; width: 68rem; }
+    .vaccine-table th { background: #f1f5f8; }
+    .vaccine-table th:nth-child(1), .vaccine-table td:nth-child(1) { width: 18rem; }
+    .vaccine-table th:nth-child(2), .vaccine-table td:nth-child(2) { width: 9rem; }
+    .vaccine-table th:nth-child(3), .vaccine-table td:nth-child(3) { width: 15rem; }
+    .vaccine-table th:nth-child(4), .vaccine-table td:nth-child(4) { width: 15rem; }
+    .vaccine-table th:nth-child(5), .vaccine-table td:nth-child(5) { width: 7rem; }
+    .vaccine-table th:nth-child(6), .vaccine-table td:nth-child(6) { width: 8rem; }
     .vaccine-table td { overflow-wrap: anywhere; }
     @media (max-width: 40rem) {
       .identity { gap: .25rem; font-size: .85rem; }
