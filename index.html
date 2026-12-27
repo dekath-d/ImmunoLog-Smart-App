@@ -377,7 +377,7 @@
       var payload = {
         url: "https://api.vaxx.link/api/shl/" + shl.id,
         key: key,
-        label: "Immunolog Immunization Summary"
+        label: "ImmunoLog Immunization Summary"
       };
       var shlink = "shlink:/" + base64url(JSON.stringify(payload));
       var viewer = "https://viewer.tcpdev.org/shlink.html#" + shlink;
@@ -413,7 +413,7 @@
         type: loinc("60591-5", "Patient summary Document"),
         subject: { reference: "urn:uuid:" + patient.id },
         date: new Date().toISOString(),
-        title: "Immunolog Immunization Summary",
+        title: "ImmunoLog Immunization Summary",
         author: [{ display: "ImmunoLog" }],
         section: [section("Immunizations", "11369-6", immunizations)]
       };
