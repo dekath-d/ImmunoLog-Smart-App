@@ -3,16 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Choose a patient | SMART Patient App</title>
+  <title>Choose a patient | ImmunoLog</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <style>
     body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 40rem; line-height: 1.4; }
     button { font: inherit; padding: 0.5rem 0.9rem; }
     .error { color: #8a1f1f; }
   </style>
+<style>
+    body { background: #edf3fa; color: #172e49; }
+    main { background: #fff; border: 1px solid #cedbeb; border-radius: 12px; }
+    .brand { display: flex; align-items: center; gap: .65rem; color: #16365c; font: 700 1.65rem/1.2 system-ui, sans-serif; letter-spacing: -.04em; padding-bottom: .85rem; margin-bottom: 1rem; border-bottom: 1px solid #cedbeb; }
+    .brand svg { flex: none; }
+    button, #signed-out a[href$="launch.html"] { display: inline-block; font: 600 1rem/1.4 system-ui, sans-serif; background: #16365c; color: white; border: 1px solid #16365c; border-radius: .45rem; padding: .6rem 1rem; cursor: pointer; text-decoration: none; }
+    button:hover, #signed-out a[href$="launch.html"]:hover { background: #234e80; }
+    button:focus-visible, a:focus-visible { outline: 3px solid #2478bd; outline-offset: 3px; }
+    button:disabled { opacity: .65; cursor: default; }
+    h1, h2, h3 { color: #16365c; }
+    a { color: #174e87; }
+    #clear-filters { background: white; color: #16365c; }
+  </style>
 </head>
 <body>
   <main>
+    <div class="brand"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#16365c"/><path d="M17 9h6v8h8v6h-8v8h-6v-8H9v-6h8z" fill="#fff"/><path d="M26 29l3 3 6-7" fill="none" stroke="#78c9e8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ImmunoLog</span></div>
     <h1>Choose a patient</h1>
     <p>Search the SMART sandbox and pick one sample patient. This app then signs in as that person.</p>
     <p><button id="browse" type="button">Browse patients</button></p>
