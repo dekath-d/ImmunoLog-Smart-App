@@ -88,6 +88,11 @@
     h1, h2, h3 { color: #16365c; }
     a { color: #174e87; }
     #clear-filters { background: white; color: #16365c; }
+    .sign-in-button { display: inline-block; background: #16365c; color: white; border-radius: .45rem; padding: .6rem 1rem; text-decoration: none; font-weight: 600; }
+    .sign-in-button:hover { background: #234e80; }
+    footer { display: flex; justify-content: flex-end; margin-top: 2rem; font-size: .9rem; }
+    .filters input, .filters select { height: 2.75rem; min-height: 2.75rem; padding: .4rem .6rem; border: 1px solid #9aadc3; border-radius: .4rem; background: white; color: #172e49; }
+    .filters button { align-self: end; min-height: 2.75rem; }
   </style>
 </head>
 <body>
@@ -96,7 +101,7 @@
     <h1 id="page-title">Patient record</h1>
     <section id="signed-out">
       <h2>Sign in to view your record</h2>
-      <ul><li><a href="./launch/launch.html">Sign in</a></li><li><a href="./health.html">Health check</a></li></ul>
+      <a class="sign-in-button" href="./launch/launch.html">Sign in</a>
     </section>
     <p id="loading" class="status" role="status" hidden>Loading your patient record…</p>
     <section id="record" hidden>
@@ -123,6 +128,7 @@
       <p><a href="./" id="sign-out">Sign out</a></p>
     </section>
     <p id="error" class="error" role="alert" hidden></p>
+    <footer><a href="./health.html">Website availability check</a></footer>
   </main>
   <script>
     var vaccines = [];
