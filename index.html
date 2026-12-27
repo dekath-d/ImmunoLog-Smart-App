@@ -30,13 +30,8 @@
     a:focus-visible { outline: 3px solid #145da0; outline-offset: 3px; }
     ul { padding-left: 1.25rem; }
     li + li { margin-top: 0.35rem; }
-    .identity {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-      gap: 0.75rem;
-      margin: 0;
-    }
-    .identity div { padding: 0.85rem; border: 1px solid #d5dde5; border-radius: 0.5rem; }
+    .identity { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; margin: 0; }
+    .identity div { padding: .5rem; border: 1px solid #d5dde5; border-radius: .4rem; }
     dt { font-weight: 700; }
     dd { margin: 0.2rem 0 0; overflow-wrap: anywhere; }
     table { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -58,12 +53,17 @@
     .filters { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1rem 0; }
     .filters label { display: grid; gap: .25rem; font-weight: 600; }
     input, select, button { font: inherit; max-width: 100%; padding: .4rem; }
-    .timeline { list-style: none; padding: 0 0 0 1rem; border-left: 2px solid #52677b; }
-    .timeline li { margin: 0 0 1rem; padding: .8rem; border: 1px solid #d5dde5; border-radius: .5rem; }
-    .timeline h3 { margin: 0 0 .4rem; }
-    .timeline dl { margin: 0; }
-    .timeline dl div { margin: .35rem 0; }
-    @media (max-width: 25rem) { .filters label { width: 100%; } }
+    main { max-width: 70rem; }
+    .table-wrap { overflow-x: auto; }
+    .vaccine-table { table-layout: auto; }
+    .vaccine-table th { width: auto; background: #f1f5f8; }
+    .vaccine-table td { overflow-wrap: anywhere; }
+    @media (max-width: 40rem) {
+      .identity { gap: .25rem; font-size: .85rem; }
+      .identity div { padding: .3rem; }
+      .filters label { width: 100%; }
+      .vaccine-table { min-width: 38rem; }
+    }
   </style>
 </head>
 <body>
@@ -84,8 +84,6 @@
       </dl>
       <section>
         <h2>Immunizations</h2>
-        <h3>Vaccines</h3>
-        <p>Immunization timeline, newest first.</p>
         <div class="filters">
           <label>From date <input id="from-date" type="date"></label>
           <label>To date <input id="to-date" type="date"></label>
@@ -93,7 +91,12 @@
           <button id="clear-filters" type="button">Clear filters</button>
         </div>
         <p id="vaccine-status" class="status" role="status">Loading immunizations…</p>
-        <ol id="timeline" class="timeline" hidden></ol>
+        <div id="table-wrap" class="table-wrap" role="region" aria-label="Vaccine overview" tabindex="0" hidden>
+          <table class="vaccine-table">
+            <thead><tr><th scope="col">Name</th><th scope="col">Date</th><th scope="col">Location</th><th scope="col">Performer</th><th scope="col">Status</th><th scope="col" id="dose-heading" hidden>Dose Quantity</th></tr></thead>
+            <tbody id="timeline"></tbody>
+          </table>
+        </div>
       </section>
       <p><a href="./" id="sign-out">Sign out</a></p>
     </section>
@@ -221,42 +224,30 @@
       }).sort(function (a, b) {
         return (Date.parse(b.occurrenceDateTime) || 0) - (Date.parse(a.occurrenceDateTime) || 0);
       });
-      items.forEach(function (item) { list.appendChild(vaccineCard(item)); });
-      list.hidden = !items.length;
+      var showDose = items.some(function (item) { return item.doseQuantity && item.doseQuantity.value != null; });
+      document.getElementById("dose-heading").hidden = !showDose;
+      items.forEach(function (item) { list.appendChild(vaccineRow(item, showDose)); });
+      document.getElementById("table-wrap").hidden = !items.length;
       status.hidden = !!items.length;
       status.textContent = !vaccines.length ? "This sandbox patient has no matching observations." : "No vaccines match these filters.";
     }
 
-    // Read vaccineCode, occurrence, location, performer, doseQuantity and protocolApplied to show each vaccination.
-    function vaccineCard(item) {
+    // Read vaccine details and doseQuantity to show one row per immunization.
+    function vaccineRow(item, showDose) {
       var type = vaccineType(item);
-      var li = document.createElement("li");
-      var heading = document.createElement("h3");
-      heading.textContent = type.name;
-      li.appendChild(heading);
-      var dl = document.createElement("dl");
       var quantity = item.doseQuantity;
-      var dose = quantity && quantity.value != null ? String(quantity.value) + (quantity.unit || quantity.code ? " " + (quantity.unit || quantity.code) : "") : "Not recorded";
-      var numbers = (item.protocolApplied || []).map(function (p) { return p.doseNumberPositiveInt || p.doseNumberString; }).filter(Boolean);
+      var unit = quantity && (quantity.unit || quantity.code);
+      var dose = quantity && quantity.value != null ? String(quantity.value) + (unit ? " " + unit : "") : "Not recorded";
       var performers = (item.performer || []).map(function (p) { return p.actor && (p.actor.display || p.actor.reference); }).filter(Boolean);
-      var fields = [
-        ["Code", type.code], ["Date", vaccineDate(item)],
-        ["Location", item.location && (item.location.display || item.location.reference)],
-        ["Performer", performers.join(", ")], ["Dose number", numbers.join(", ")],
-        ["Dose quantity", dose], ["Status", item.status]
-      ];
-      fields.forEach(function (field) {
-        var row = document.createElement("div");
-        var dt = document.createElement("dt");
-        var dd = document.createElement("dd");
-        dt.textContent = field[0];
-        dd.textContent = field[1] || "Not recorded";
-        row.appendChild(dt);
-        row.appendChild(dd);
-        dl.appendChild(row);
+      var fields = [type.name, vaccineDate(item), item.location && (item.location.display || item.location.reference), performers.join(", "), item.status];
+      if (showDose) fields.push(dose);
+      var row = document.createElement("tr");
+      fields.forEach(function (value) {
+        var cell = document.createElement("td");
+        cell.textContent = value || "Not recorded";
+        row.appendChild(cell);
       });
-      li.appendChild(dl);
-      return li;
+      return row;
     }
   </script>
 </body>
