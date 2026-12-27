@@ -105,18 +105,44 @@ FHIR R4 against the SMART Health IT sandbox (`https://launch.smarthealthit.org/v
 4. `index.html` calls `FHIR.oauth2.ready()`. The library verifies `state`, exchanges the code plus `code_verifier` at the token endpoint for an access token, and returns a `client`.
 5. `client.patient.read()` and `client.request("Immunization?patient=…")` send `Authorization: Bearer <access token>` with each FHIR GET. **Sign out** calls `sessionStorage.clear()` and navigates to `./`.
 
-```text
-launch.html ──(patient browser popup → patient ID)──▶ FHIR.oauth2.authorize()
-      │                                                     │
-      │                                        redirect + PKCE challenge + state
-      ▼                                                     ▼
-SMART Health IT R4 sandbox: Authorize App Launch ──Approve──▶ index.html?code=…&state=…
-                                                                   │
-                                                    FHIR.oauth2.ready() → token exchange
-                                                                   │
-                                          GET Patient/{id}, GET Immunization?patient={id}
-                                                                   │
-                                          SMART Health Link + QR (encrypted FHIR document)
+```mermaid
+sequenceDiagram
+    autonumber
+    participant P as Patient / Reviewer
+    participant L as launch.html (GitHub Pages)
+    participant PB as Patient Browser (smarthealthit.org)
+    participant S as SMART Health IT R4 sandbox
+    participant I as index.html (GitHub Pages)
+    participant A as api.vaxx.link (SHL demo host)
+    participant V as Viewer (viewer.tcpdev.org)
+
+    Note over P,S: Scopes: launch/patient openid fhirUser patient/Patient.read patient/Immunization.read
+    P->>L: Open launch.html → click Browse patients
+    L->>PB: Popup: SMART Patient Browser (config=r4, outputMode=id-list)
+    PB->>L: Select synthetic patient → OK → postMessage(patient ID)
+    activate L
+    L->>S: FHIR.oauth2.authorize(clientId, scopes, iss, PKCE challenge + state)
+    S->>P: Authorize App Launch → Approve
+    S->>I: Redirect index.html?code=…&state=…
+    activate I
+    I->>S: ready(): verify state, exchange code + code_verifier → access token
+    I->>S: GET Patient/{id} (Authorization: Bearer)
+    activate S
+    I->>S: GET Immunization?patient={id}&_count=100 (follow next links)
+    S-->>I: Return Patient + Immunization resources
+    deactivate S
+    I->>I: Render Patient Information + grouped, filterable Immunization Summary
+    P->>I: Click Create health link
+    I->>I: ipsBundle(): Composition 60591-5 + Patient + Immunizations<br/>CompactEncrypt (alg=dir, enc=A256GCM) + random 32-byte key
+    I->>A: POST /api/shl → {id, managementToken}, then POST /api/shl/{id}/file (JWE)
+    activate A
+    A-->>I: 200 OK — encrypted file hosted
+    deactivate A
+    Note over A,V: Unsigned (certStatus: none), public demo host — demo only
+    I->>P: QR code + viewer URL shlink:/{url,key,label} (key in # fragment)
+    deactivate I
+    deactivate L
+    P->>V: Scan QR / open link → decrypt locally → "ImmunoLog Immunization Summary"
 ```
 
 ---
