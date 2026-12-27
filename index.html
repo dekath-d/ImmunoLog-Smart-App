@@ -71,6 +71,10 @@
       .vaccine-table { min-width: 0; }
       tr { break-inside: avoid; }
     }
+    details { border: 1px solid #d5dde5; border-radius: .4rem; margin: .75rem 0; }
+    summary { cursor: pointer; font-weight: 700; padding: .75rem; background: #f1f5f8; }
+    summary:focus-visible { outline: 3px solid #145da0; }
+    @media print { details { break-inside: avoid; } }
   </style>
 </head>
 <body>
@@ -92,7 +96,6 @@
       <section>
         <h2>Immunization Summary</h2>
         <p>Vaccination records available for this patient.</p>
-        <button id="print-summary" type="button">Print summary</button>
         <div class="filters">
           <label>From date <input id="from-date" type="date"></label>
           <label>To date <input id="to-date" type="date"></label>
@@ -100,12 +103,8 @@
           <button id="clear-filters" type="button">Clear filters</button>
         </div>
         <p id="vaccine-status" class="status" role="status">Loading immunizations…</p>
-        <div id="table-wrap" class="table-wrap" role="region" aria-label="Patient immunization summary" tabindex="0" hidden>
-          <table class="vaccine-table">
-            <thead><tr><th scope="col">Name</th><th scope="col">Date</th><th scope="col">Location</th><th scope="col">Performer</th><th scope="col">Status</th><th scope="col" id="dose-heading" hidden>Dose Quantity</th></tr></thead>
-            <tbody id="timeline"></tbody>
-          </table>
-        </div>
+        <div id="vaccine-groups"></div>
+        <p><button id="print-summary" type="button">Print summary</button></p>
       </section>
       <p><a href="./" id="sign-out">Sign out</a></p>
     </section>
@@ -145,7 +144,20 @@
       }
     });
 
-    // Print the visible patient information and vaccination summary.
+    // Expand vaccine groups while printing so every filtered record is included.
+    var printGroups = [];
+    window.addEventListener("beforeprint", function () {
+      printGroups = Array.from(document.querySelectorAll("#vaccine-groups details")).map(function (group) {
+        var wasOpen = group.open;
+        group.open = true;
+        return { group: group, wasOpen: wasOpen };
+      });
+    });
+    window.addEventListener("afterprint", function () {
+      printGroups.forEach(function (entry) { entry.group.open = entry.wasOpen; });
+    });
+
+    // Print the patient information and vaccination summary.
     document.getElementById("print-summary").addEventListener("click", function () { window.print(); });
 
     document.getElementById("sign-out").addEventListener("click", function (event) {
@@ -227,7 +239,7 @@
       var from = document.getElementById("from-date").value;
       var to = document.getElementById("to-date").value;
       var type = document.getElementById("type-filter").value;
-      var list = document.getElementById("timeline");
+      var list = document.getElementById("vaccine-groups");
       var status = document.getElementById("vaccine-status");
       list.textContent = "";
       var items = vaccines.filter(function (item) {
@@ -236,10 +248,37 @@
       }).sort(function (a, b) {
         return (Date.parse(b.occurrenceDateTime) || 0) - (Date.parse(a.occurrenceDateTime) || 0);
       });
-      var showDose = items.some(function (item) { return item.doseQuantity && item.doseQuantity.value != null; });
-      document.getElementById("dose-heading").hidden = !showDose;
-      items.forEach(function (item) { list.appendChild(vaccineRow(item, showDose)); });
-      document.getElementById("table-wrap").hidden = !items.length;
+      var groups = new Map();
+      items.forEach(function (item) {
+        var vaccine = vaccineType(item);
+        if (!groups.has(vaccine.key)) groups.set(vaccine.key, { name: vaccine.name, items: [] });
+        groups.get(vaccine.key).items.push(item);
+      });
+      groups.forEach(function (group) {
+        var details = document.createElement("details");
+        var summary = document.createElement("summary");
+        summary.textContent = group.name + " (" + group.items.length + ")";
+        details.appendChild(summary);
+        var wrap = document.createElement("div");
+        wrap.className = "table-wrap";
+        var table = document.createElement("table");
+        table.className = "vaccine-table";
+        var showDose = group.items.some(function (item) { return item.doseQuantity && item.doseQuantity.value != null; });
+        var header = table.createTHead().insertRow();
+        var columns = ["Name", "Date", "Location", "Performer", "Status"];
+        if (showDose) columns.push("Dose Quantity");
+        columns.forEach(function (column) {
+          var cell = document.createElement("th");
+          cell.scope = "col";
+          cell.textContent = column;
+          header.appendChild(cell);
+        });
+        var body = table.createTBody();
+        group.items.forEach(function (item) { body.appendChild(vaccineRow(item, showDose)); });
+        wrap.appendChild(table);
+        details.appendChild(wrap);
+        list.appendChild(details);
+      });
       status.hidden = !!items.length;
       status.textContent = !vaccines.length ? "No immunizations have been recorded or are available to access for " + (document.getElementById("patient-name").textContent === "Not recorded" ? "this patient" : document.getElementById("patient-name").textContent) + "." : "No immunizations match these filters.";
     }
@@ -251,7 +290,7 @@
       var unit = quantity && (quantity.unit || quantity.code);
       var dose = quantity && quantity.value != null ? String(quantity.value) + (unit ? " " + unit : "") : "Not recorded";
       var performers = (item.performer || []).map(function (p) { return p.actor && (p.actor.display || p.actor.reference); }).filter(Boolean);
-      var fields = [type.name + (type.code !== "Not recorded" ? " (" + type.code + ")" : ""), vaccineDate(item), item.location && (item.location.display || item.location.reference), performers.join(", "), item.status];
+      var fields = [type.name, vaccineDate(item), item.location && (item.location.display || item.location.reference), performers.join(", "), item.status];
       if (showDose) fields.push(dose);
       var row = document.createElement("tr");
       fields.forEach(function (value) {
