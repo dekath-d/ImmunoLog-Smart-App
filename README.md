@@ -1,21 +1,20 @@
-# ImmunoLog 🩺
+# ImmunoLog 
 
 A patient-facing **SMART on FHIR R4** app for viewing a vaccination record and sharing it as an encrypted **SMART Health Link** with a QR code. Built with static HTML, CSS and JavaScript (no backend, no build step), hosted on GitHub Pages and connected to the SMART Health IT R4 sandbox.
 
 - **App (deployed):** https://dekath-d.github.io/ImmunoLog-Smart-App/launch.html
 - **Repository:** https://github.com/dekath-d/ImmunoLog-Smart-App
-- **Submission branch:** `codex/patient-observations-ui`
 
-## ✨ Highlights
+## Highlights
 
-- 🔐 Standard SMART patient standalone sign-in with PKCE and least-privilege read scopes.
-- 💉 Clean, filterable immunization timeline grouped by vaccine type, with printable summary.
-- 📱 **Kill the Clipboard** sharing: an encrypted SMART Health Link + QR code the patient can show or scan at a clinic or check-in instead of retyping vaccine history.
-- ⚠️ Clear in-app limitations: immunization-only summary, unsigned, demo hosting only.
+- Standard SMART patient standalone sign-in with PKCE and least-privilege read scopes.
+- Clean, filterable immunization timeline grouped by vaccine type, with printable summary.
+- **Kill the Clipboard** sharing: an encrypted SMART Health Link + QR code the patient can show or scan at a clinic or check-in instead of retyping vaccine history.
+- Clear in-app limitations: immunization-only summary, unsigned, demo hosting only.
 
 ---
 
-## 🚀 Launch instructions
+## Launch instructions
 
 A reviewer can launch the app from scratch with these settings — nothing needs to be entered manually.
 
@@ -44,7 +43,7 @@ A reviewer can launch the app from scratch with these settings — nothing needs
 
 ---
 
-## 📖 Requirement 1: Working app and clear purpose
+## Requirement 1: Working app and clear purpose
 
 **Who it is for:** patients who want a simple, readable view of their vaccination history and a way to share it with a clinic, school, or employer without retyping it or sending an unverified screenshot. Reviewers can use any synthetic patient in the SMART Health IT sandbox.
 
@@ -68,7 +67,7 @@ A reviewer can launch the app from scratch with these settings — nothing needs
 
 ---
 
-## 🗂️ Requirement 2: FHIR data retrieval and use
+## Requirement 2: FHIR data retrieval and use
 
 FHIR R4 against the SMART Health IT sandbox (`https://launch.smarthealthit.org/v/r4/sim/…/fhir`), which holds **synthetic patients only**. All requests are authenticated `GET` requests using the access token from SMART sign-in.
 
@@ -85,7 +84,7 @@ FHIR R4 against the SMART Health IT sandbox (`https://launch.smarthealthit.org/v
 
 ---
 
-## ⚙️ Requirement 3: SMART workflow and settings
+## Requirement 3: SMART workflow and settings
 
 **Library:** `fhirclient@3.0.1/bundle/fhir-client.js` (loaded from jsDelivr in both `launch.html` and `index.html`). It performs SMART discovery, PKCE and the authorization-code exchange.
 
@@ -122,7 +121,7 @@ SMART Health IT R4 sandbox: Authorize App Launch ──Approve──▶ index.ht
 
 ---
 
-## ✅ Requirement 4: Accurate and understandable information
+## Requirement 4: Accurate and understandable information
 
 - **Presentation:** dates and times come straight from FHIR (birth date as `YYYY-MM-DD`; immunization dates from `occurrenceDateTime` or `occurrenceString`). Vaccine rows are grouped under expandable `<details>` headings like *"Influenza, seasonal, injectable, preservative free (5)"*, with "Not recorded" for any missing field and "Not available" for age when no valid birth date exists.
 - **Missing data is never presented as "none":**
@@ -136,7 +135,7 @@ SMART Health IT R4 sandbox: Authorize App Launch ──Approve──▶ index.ht
 
 ---
 
-## 🔒 Requirement 5: Responsible development
+## Requirement 5: Responsible development
 
 - **Synthetic data only:** the app connects exclusively to the SMART Health IT R4 sandbox, whose patients are synthetic. It must not be used with real patient data.
 - **Secret protection:** the repository contains no passwords, access tokens or client secrets. `my_web_app` is a public client ID; PKCE secures the code exchange. The access token is held only in the browser tab's `sessionStorage` by `fhirclient.js`, is never written to the repository or exported, and is cleared by **Sign out**. The SHL `managementToken` is kept in memory for the single file upload.
@@ -148,7 +147,7 @@ SMART Health IT R4 sandbox: Authorize App Launch ──Approve──▶ index.ht
 
 ---
 
-## 📤 Requirement 6: Patient-facing "Kill the Clipboard" feature
+## Requirement 6: Patient-facing "Kill the Clipboard" feature
 
 **Applicable.** ImmunoLog lets a patient share their vaccination record without re-entering or re-typing it:
 
@@ -161,7 +160,7 @@ Because the recipient receives the structured record directly, there is no manua
 
 ---
 
-## 📁 Files
+## Files
 
 | File | Purpose |
 | --- | --- |
@@ -171,13 +170,13 @@ Because the recipient receives the structured record directly, there is no manua
 | `.nojekyll` | Serves files as-is on GitHub Pages. |
 | `README.md` | This documentation. |
 
-## 🌐 Publishing your own copy
+## Publishing your own copy
 
 1. Fork this repository, keeping `.nojekyll`.
 2. In **Settings → Pages**, choose **Deploy from a branch**, select your branch and **/(root)**, and save.
 3. After a minute or two, open `https://<owner>.github.io/<repo>/launch.html` and follow the launch instructions above.
 
-## 📚 References
+## References
 
 - [SMART App Launch](https://hl7.org/fhir/smart-app-launch/)
 - [FHIR R4](https://hl7.org/fhir/R4/)
