@@ -17,12 +17,18 @@
     a { color: #174e87; }
     #clear-filters { background: white; color: #16365c; }
   </style>
+<style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 1.25rem; max-width: none; background: #edf3fa; color: #172e49; font: 1rem/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    main { max-width: 70rem; margin: 1rem auto; padding: clamp(1.25rem, 4vw, 2rem); background: white; border: 1px solid #cedbeb; border-radius: 12px; box-shadow: 0 .15rem .65rem rgb(23 33 43 / 7%); }
+    @media (max-width: 25rem) { body { padding: .65rem; } main { margin: .4rem auto; } }
+  </style>
 </head>
 <body>
   <main>
     <div class="brand"><svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#16365c"/><path d="M17 9h6v8h8v6h-8v8h-6v-8H9v-6h8z" fill="#fff"/><path d="M26 29l3 3 6-7" fill="none" stroke="#78c9e8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ImmunoLog</span></div>
     <h1>Health Check</h1>
-    <p>OK. Static hosting is working and I am awesome.</p>
+    <p>Static hosting is working.</p>
     <p><a href="./">Back to the app</a></p>
   </main>
 </body>
