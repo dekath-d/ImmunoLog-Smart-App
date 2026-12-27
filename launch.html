@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Choose a patient | ImmunoLog</title>
+  <!-- SMART on FHIR 3.0.1 SDK: handles SMART discovery, PKCE and the authorization-code / token exchange. -->
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <style>
     body { font-family: system-ui, sans-serif; margin: 2rem; max-width: 40rem; line-height: 1.4; }
@@ -51,6 +52,10 @@
     <p><a href="./">Back to the app</a></p>
   </main>
   <script>
+    /* Requirement 3 — SMART standalone launch setup.
+       This page is the entry point of the app. All settings are public:
+       no client secret, password or access token is stored in this file. */
+    // Origin-checked partner for the patient picker; its postMessage supplies the chosen patient ID.
     var pickerOrigin = "https://patient-browser.smarthealthit.org";
 
     document.getElementById("browse").addEventListener("click", choosePatient);
@@ -77,6 +82,7 @@
           return;
         }
         if (event.data.type === "ready") {
+          // "manual" shows an OK button; "id-list" returns the selected FHIR patient ID.
           popup.postMessage({
             type: "config",
             data: { submitStrategy: "manual", outputMode: "id-list" }
@@ -104,8 +110,9 @@
 
     function signInAs(patientId) {
       document.getElementById("status").textContent = "Starting sign-in…";
-      // Name lookup is only so the page can say who was picked. Sign-in
-      // continues even if the open server does not answer.
+      // Display-only convenience lookup on the open R4 server so this page can
+      // say who was picked. It is NOT the authorized data read; signing in
+      // continues even if this request fails.
       fetch("https://r4.smarthealthit.org/Patient/" + encodeURIComponent(patientId))
         .then(function (response) { return response.ok ? response.json() : null; })
         .then(function (patient) {
@@ -118,8 +125,19 @@
     }
 
     function authorize(patientId) {
-      // Slot 2 is the patient id. Slot 5 (the 1) is skip_login, so the sandbox
-      // does not show its 10-person dropdown.
+      /* Requirement 3 — actual SMART configuration:
+         - Launch type: 3 = patient standalone (no EHR launch context needed).
+         - Patient context: slot 2 holds the chosen patient ID; slot 5 (1) is
+           skip_login, bypassing the sandbox's 10-patient login dropdown.
+         - iss (FHIR server base URL): encodes launchOptions into the SMART
+           Health IT R4 sandbox URL. fhirclient discovers the authorization and
+           token endpoints at {iss}/.well-known/smart-configuration.
+         - clientId "my_web_app" is a PUBLIC client identifier, not a secret.
+         - Scopes (least privilege): launch/patient returns the patient context
+           (client.patient.id); openid + fhirUser give user identity; the two
+           read scopes cover exactly the resources this app uses. The sandbox
+           may grant fewer scopes than requested.
+         - redirectUri "./index.html" must match the allowed redirect URI. */
       var launchOptions = [
         3, patientId, "", "AUTO",
         1, 0, 0,
@@ -130,6 +148,8 @@
         + btoa(JSON.stringify(launchOptions)).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_")
         + "/fhir";
 
+      // Starts the authorization-code flow with PKCE + state and redirects to
+      // the sandbox's "Authorize App Launch" screen.
       FHIR.oauth2.authorize({
         clientId: "my_web_app",
         scope: "launch/patient openid fhirUser patient/Patient.read patient/Immunization.read",

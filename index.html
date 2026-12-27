@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Patient record | ImmunoLog</title>
+  <!-- fhirclient 3.0.1: SMART OAuth2/PKCE + authorized FHIR requests; qrcodejs 1.0.0: QR rendering (Requirement 6). -->
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
@@ -144,16 +145,26 @@
     <footer><a href="./health.html">Website availability check</a></footer>
   </main>
   <script>
+    /* ImmunoLog — Requirements 2–6.
+       This page is the OAuth2 redirect target: after approval, the sandbox
+       returns here with ?code=...&state=... . All FHIR data comes from
+       synthetic patients in the SMART Health IT R4 sandbox. */
     var vaccines = [];
     var summary = null;
     var params = new URLSearchParams(location.search);
+    // Detect the authorization-server callback so we show the loading state immediately.
     var callback = params.has("code") || params.has("error") || params.has("state");
     if (callback) {
       document.getElementById("signed-out").hidden = true;
       document.getElementById("loading").hidden = false;
     }
 
-    // Read the authorized Patient first, then request Immunizations so identity stays visible if the search fails.
+    /* Requirement 3 — completing authorization: ready() verifies state, exchanges
+       the authorization code + PKCE code_verifier for an access token, and returns
+       an authenticated client. client.patient.id is the authorized patient context;
+       client.patient.read() and client.request() attach the Bearer token automatically.
+       Requirement 2: read Patient first, then Immunizations, so identity stays
+       visible even if the immunization search fails. */
     FHIR.oauth2.ready().then(function (client) {
       document.getElementById("signed-out").hidden = true;
       document.getElementById("loading").hidden = false;
@@ -193,9 +204,10 @@
       printGroups.forEach(function (entry) { entry.group.open = entry.wasOpen; });
     });
 
-    // Print the patient information and vaccination summary.
+    // Print the patient information and vaccination summary (paper alternative; see README HIPAA note).
     document.getElementById("print-summary").addEventListener("click", function () { window.print(); });
 
+    // Requirement 5: sign out clears the access token held in this tab's sessionStorage.
     document.getElementById("sign-out").addEventListener("click", function (event) {
       event.preventDefault();
       sessionStorage.clear();
@@ -210,13 +222,15 @@
       document.getElementById("type-filter").value = "";
       renderTimeline();
     });
-     document.getElementById("share").addEventListener("click", function () {
+    // Requirement 6: build and share an encrypted SMART Health Link + QR code.
+    document.getElementById("share").addEventListener("click", function () {
       createHealthLink(summary).catch(function (error) {
         document.getElementById("share-status").textContent = error.message || String(error);
       });
     });
 
-    // Read Patient.name, gender and birthDate to show whose record is open.
+    // Requirement 4: show Patient.name, gender and birthDate; missing fields
+    // become "Not recorded" / "Not available", never a negative finding.
     function showPatient(patient) {
       var names = Array.isArray(patient.name) ? patient.name : [];
       var name = names.find(function (n) { return n && n.use === "official"; }) || names[0] || {};
@@ -233,7 +247,11 @@
       document.getElementById("patient-age").textContent = age === null || age < 0 ? "Not available" : age + " years";
     }
 
-    // Request Immunization resources for the authorized patient and collect entries from each search page.
+    /* Requirement 2 — FHIR data retrieval:
+       GET Immunization?patient={client.patient.id}&_count=100 with the Bearer
+       token added by fhirclient. Each Immunization belongs to the authorized
+       Patient through its patient reference. Follow Bundle.link "next" to
+       collect every page of results (pagination). */
     function readVaccines(client, patientId) {
       if (!patientId) return Promise.reject(new Error("Patient id missing"));
       var items = [];
@@ -275,7 +293,11 @@
       return item.occurrenceDateTime || item.occurrenceString || "";
     }
 
-    // Read dates and vaccine codes to filter and sort the patient's timeline.
+    /* Requirement 4 — accurate, understandable presentation:
+       filter by From date / To date / Vaccine type, sort by occurrenceDateTime
+       (newest first), and group by vaccineCode. Missing data is labelled
+       "Not recorded"; an empty server response says records are not recorded
+       OR not available to access — it never claims the patient has no vaccines. */
     function renderTimeline() {
       var from = document.getElementById("from-date").value;
       var to = document.getElementById("to-date").value;
@@ -324,7 +346,8 @@
       status.textContent = !vaccines.length ? "No immunizations have been recorded or are available to access for " + (document.getElementById("patient-name").textContent === "Not recorded" ? "this patient" : document.getElementById("patient-name").textContent) + "." : "No immunizations match these filters.";
     }
 
-    // Read vaccine details and doseQuantity to show one row per immunization.
+    // Requirement 4: one row per immunization; missing location, performer,
+    // status, date or doseQuantity shows "Not recorded" instead of guessing.
     function vaccineRow(item, showDose) {
       var type = vaccineType(item);
       var quantity = item.doseQuantity;
@@ -342,9 +365,16 @@
       return row;
     }
 
-    // SMART Health Link: encrypt the IPS, host it on the public SHL demo API,
-    // then put that short manifest URL in the link. Spec:
-    // https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
+    /* Requirement 6 — "Kill the Clipboard" SMART Health Link + QR code.
+       1. Fresh random 32-byte key; jose CompactEncrypt (alg=dir, enc=A256GCM)
+          turns the FHIR Bundle into a JWE — the host only sees ciphertext.
+       2. POST /api/shl returns {id, managementToken} (kept in memory only);
+          POST /api/shl/{id}/file uploads the JWE with Bearer managementToken.
+       3. shlink:/ manifest {url, key, label} keeps the decryption key after #,
+          which browsers never send to servers. Viewer URL + QR code are shown.
+       Requirement 5: public demo API, no signature (certStatus: "none"), no
+       expiry — demonstration only, not for real patient data.
+       Spec: https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html */
     async function createHealthLink(data) {
       var status = document.getElementById("share-status");
       status.textContent = "Encrypting the summary…";
@@ -374,6 +404,7 @@
       });
       if (!uploaded.ok) throw new Error("Could not host the encrypted summary (" + uploaded.status + ").");
 
+      // Key lives only in the # fragment of the viewer URL, never on the server.
       var payload = {
         url: "https://api.vaxx.link/api/shl/" + shl.id,
         key: key,
@@ -402,6 +433,10 @@
       });
     }
 
+    /* Requirement 6: FHIR "document" Bundle with a Composition (LOINC 60591-5
+       "Patient summary Document", section 11369-6 "Immunizations"), the Patient
+       and every retrieved Immunization, linked by urn:uuid references.
+       Requirement 4: an immunization-only summary, NOT a complete medical record. */
     function ipsBundle(data) {
       var patient = data.patient;
       var immunizations = (data.immunizations || []).map(entry);
@@ -432,6 +467,7 @@
       return { fullUrl: "urn:uuid:" + resource.id, resource: resource };
     }
 
+    // If no immunizations were returned, record emptyReason instead of claiming none exist.
     function section(title, code, entries) {
       var section = { title: title, code: loinc(code, title) };
       if (entries.length) {
