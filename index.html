@@ -229,7 +229,7 @@
       items.forEach(function (item) { list.appendChild(vaccineRow(item, showDose)); });
       document.getElementById("table-wrap").hidden = !items.length;
       status.hidden = !!items.length;
-      status.textContent = !vaccines.length ? "This sandbox patient has no matching observations." : "No vaccines match these filters.";
+      status.textContent = !vaccines.length ? "No immunizations have been recorded or are available for " + (document.getElementById("patient-name").textContent === "Not recorded" ? "this patient" : document.getElementById("patient-name").textContent) + "." : "No vaccines match these filters.";
     }
 
     // Read vaccine details and doseQuantity to show one row per immunization.
