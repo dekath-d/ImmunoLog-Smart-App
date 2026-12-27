@@ -93,6 +93,8 @@
     footer { display: flex; justify-content: flex-end; margin-top: 2rem; font-size: .9rem; }
     .filters input, .filters select { height: 2.75rem; min-height: 2.75rem; padding: .4rem .6rem; border: 1px solid #9aadc3; border-radius: .4rem; background: white; color: #172e49; }
     .filters button { align-self: end; min-height: 2.75rem; }
+    .sharing { margin-top: 1.5rem; border-top: 1px solid #cedbeb; }
+    @media print { .sharing { display: none; } }
   </style>
 </head>
 <body>
@@ -124,6 +126,14 @@
         <p id="vaccine-status" class="status" role="status">Loading immunizations…</p>
         <div id="vaccine-groups"></div>
         <p><button id="print-summary" type="button">Print summary</button></p>
+        <section aria-labelledby="share-heading" class="sharing">
+          <h2 id="share-heading">SMART Health Link</h2>
+          <p>Share a patient immunization summary using a link and QR code when sharing is available.</p>
+          <button type="button" disabled aria-describedby="share-status">Create health link</button>
+          <p id="share-status" class="status">Link sharing is currently unavailable.</p>
+          <textarea aria-label="Health link" readonly hidden></textarea>
+          <div aria-label="Health link QR code" hidden></div>
+        </section>
       </section>
       <p><a href="./" id="sign-out">Sign out</a></p>
     </section>
