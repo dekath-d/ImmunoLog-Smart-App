@@ -95,6 +95,7 @@
     .filters input, .filters select { height: 2.75rem; min-height: 2.75rem; padding: .4rem .6rem; border: 1px solid #9aadc3; border-radius: .4rem; background: white; color: #172e49; }
     .filters button { align-self: end; min-height: 2.75rem; }
     .sharing { margin-top: 1.5rem; border-top: 1px solid #cedbeb; }
+    .muted { color: #435160; font-size: .92rem; }
     @media print { .sharing { display: none; } }
   </style>
 </head>
@@ -131,7 +132,8 @@
           <h2 id="share-heading">SMART Health Link</h2>
           <p>Share a patient immunization summary using a link and QR code when sharing is available.</p>
           <button id="share" type="button" aria-describedby="share-status">Create health link</button>
-          <p id="share-status" class="status">Link sharing is currently unavailable.</p>
+          <p id="share-status" class="status">Creates a SMART Health Link and hosts the encrypted summary on the public SHL demo server so you can scan right away.</p>
+          <p class="muted">Limitations: this link contains only the patient's identity and immunization records, not a complete medical record. The file is encrypted and the decryption key stays in the link fragment, but the file is unsigned (no certificate) and hosted on a public demo server — for demonstration only, not for real patient data or production use.</p>
           <textarea id="share-link" aria-label="Health link" readonly hidden></textarea>
           <div id="qr" aria-label="Health link QR code" hidden></div>
         </section>
@@ -375,7 +377,7 @@
       var payload = {
         url: "https://api.vaxx.link/api/shl/" + shl.id,
         key: key,
-        label: "International Patient Summary"
+        label: "Immunolog Immunization Summary"
       };
       var shlink = "shlink:/" + base64url(JSON.stringify(payload));
       var viewer = "https://viewer.tcpdev.org/shlink.html#" + shlink;
@@ -411,7 +413,7 @@
         type: loinc("60591-5", "Patient summary Document"),
         subject: { reference: "urn:uuid:" + patient.id },
         date: new Date().toISOString(),
-        title: "International Patient Summary",
+        title: "Immunolog Immunization Summary",
         author: [{ display: "ImmunoLog" }],
         section: [section("Immunizations", "11369-6", immunizations)]
       };
