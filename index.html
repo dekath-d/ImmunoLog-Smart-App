@@ -142,6 +142,7 @@
   </main>
   <script>
     var vaccines = [];
+    var summary = null;
     var params = new URLSearchParams(location.search);
     var callback = params.has("code") || params.has("error") || params.has("state");
     if (callback) {
@@ -154,11 +155,13 @@
       document.getElementById("signed-out").hidden = true;
       document.getElementById("loading").hidden = false;
       return client.patient.read().then(function (patient) {
+        summary = { patient: patient, immunizations: [] };
         showPatient(patient);
         document.getElementById("loading").hidden = true;
         document.getElementById("record").hidden = false;
         return readVaccines(client, client.patient.id).then(function (items) {
           vaccines = items;
+          summary.immunizations = items.slice();
           populateTypes();
           renderTimeline();
         }).catch(function () {
@@ -203,11 +206,6 @@
       document.getElementById("to-date").value = "";
       document.getElementById("type-filter").value = "";
       renderTimeline();
-    });
-    document.getElementById("share").addEventListener("click", function () {
-      createHealthLink(summary).catch(function (error) {
-        document.getElementById("share-status").textContent = error.message || String(error);
-      });
     });
 
     // Read Patient.name, gender and birthDate to show whose record is open.
