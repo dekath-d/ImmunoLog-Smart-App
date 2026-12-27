@@ -24,7 +24,6 @@ A reviewer can launch the app from scratch with these settings — nothing needs
 | **Sandbox / launcher** | SMART Health IT R4 sandbox (`launch.smarthealthit.org`), with its full patient browser at `patient-browser.smarthealthit.org`. No launcher setup is needed: `launch.html` contains the sandbox configuration. |
 | **Launch mode** | Patient standalone launch (sandbox launch type `3`), with `skip_login` enabled so the sandbox's 10-patient dropdown is bypassed and any synthetic patient can be chosen. |
 | **Settings to enter** | **None.** All configuration is public and already in `launch.html` (see Requirement 3). |
-| **Client ID** | `my_web_app` (public client, no client secret) |
 | **Scopes** | `launch/patient openid fhirUser patient/Patient.read patient/Immunization.read` |
 | **Redirect URI** | `./index.html` → `https://dekath-d.github.io/ImmunoLog-Smart-App/index.html` |
 
@@ -33,13 +32,11 @@ A reviewer can launch the app from scratch with these settings — nothing needs
 1. Open the **first URL** above. You should see **"Choose a patient | ImmunoLog"** with a **Browse patients** button.
 2. Click **Browse patients**. If the browser blocks the popup, allow popups for this site and click the button again (otherwise the page shows *"The browser blocked the patient window"*). The **SMART Patient Browser** opens in a new window.
 3. In the patient browser, search by name or pick any patient from the list. Open a patient's row and click **Select** (or use the checkbox next to a patient in the list), then click **OK** in the bottom bar of the popup. **Cancel** closes the popup without signing in.
-4. The popup closes and `launch.html` shows *"Starting sign-in…"* / *"Signing in as …"*, then redirects to the sandbox's **Authorize App Launch** screen. (No password is required because `skip_login` is set; if a demo login appears, any password works for the sandbox's sample users.)
+4. The popup closes and `launch.html` shows *"Signing in as …"*, then redirects to the sandbox's **Authorize App Launch** screen. (No password is required because `skip_login` is set; if a demo login appears, any password works for the sandbox's sample users.)
 5. Review the requested permissions on **Authorize App Launch** and click **Approve**.
-6. The browser returns to `index.html`. **Success looks like this:** the page titled **Patient record | ImmunoLog** shows the patient's name as the heading (for example *Agustín Fonseca*), a **Patient Information** card with Name, Gender, Birth date and Age, an **Immunization Summary** with grouped vaccine tables, date/type filters, **Print summary**, a **SMART Health Link** section with **Create health link**, and **Sign out** at the top right.
+6. The browser returns to `index.html`. **Success looks like this:** the page titled **Patient record | ImmunoLog** shows the patient's name as the heading, a **Patient Information** card with Name, Gender, Birth date and Age, an **Immunization Summary** with grouped vaccine tables, date/type filters, **Print summary**, a **SMART Health Link** section with **Create health link**, and **Sign out** at the top right.
 7. **Try the sharing feature:** click **Create health link**. The status changes from *"Encrypting the summary…"* to *"Hosting the encrypted file…"* to *"Scan this code, or copy the link."* A QR code and a read-only viewer link appear. Scan the QR code with a phone or open the copied link: the **SMART Health Card Viewer** shows the heading **"ImmunoLog Immunization Summary"**, the patient's name and DOB, and their immunization table (Agustín Fonseca has 8 immunizations).
 8. **Optional checks:** set **From date**, **To date** or **Vaccine type** and watch the table update; **Clear filters** resets them; **Print summary** expands collapsed vaccine groups for printing; **Sign out** clears the browser session and returns to the sign-in screen. `health.html` confirms static hosting is working.
-
-> These steps were tested from beginning to end on the deployed site against the SMART Health IT R4 sandbox, including approval, the filtered record view, and opening the generated health link in the viewer.
 
 ---
 
@@ -60,10 +57,9 @@ A reviewer can launch the app from scratch with these settings — nothing needs
 **Changes from the starter app:** the starter (`SMART Patient App`) requested broad scopes and built a five-resource International Patient Summary (AllergyIntolerance, Condition, MedicationRequest, Immunization, Observation); its `launch.html` started sign-in immediately through the sandbox's 10-patient dropdown. ImmunoLog:
 
 - Narrows the app to immunizations (`patient/Patient.read` and `patient/Immunization.read` only) and renames the UI to **ImmunoLog**.
-- Replaces the automatic dropdown sign-in with a **patient picker** backed by the full SMART Patient Browser, so any sandbox patient can be selected (`skip_login` = 1).
+- Replaces the automatic dropdown sign-in with a **patient picker** backed by the full SMART Patient Browser as provided separately, so any sandbox patient can be selected (`skip_login` = 1).
 - Adds a grouped, filterable, expandable vaccine table, **Print summary**, **Clear filters**, and clearer empty/error states.
 - Adds SMART Health Link + QR sharing with a specific title/label (**"ImmunoLog Immunization Summary"**), LOINC `60591-5` / `11369-6` document structure, and an explicit limitations note.
-- Moves `launch/launch.html` to root `launch.html`, deletes the old `launch_old.html`, and updates the links in `index.html` and `launch.html`.
 
 ---
 
@@ -157,7 +153,7 @@ sequenceDiagram
   - Failed sign-in: *"We could not load your patient record. Please sign in again."*
 - **Scope of the record shown to the user:** the app only reads `Patient` and `Immunization`. It does **not** show or claim to show a complete medical record (no conditions, allergies, medications, or observations). The sharing section states this directly:
   > *Limitations: this link contains only the patient's identity and immunization records, not a complete medical record. The file is encrypted and the decryption key stays in the link fragment, but the file is unsigned (no certificate) and hosted on a public demo server — for demonstration only, not for real patient data or production use.*
-- **Other displayed limitations:** `Composition.type` keeps the Week 10 course LOINC `60591-5` (*Patient summary Document*) and `Composition.title` / SHL `label` are both **"ImmunoLog Immunization Summary"**, so the viewer identifies it as an immunization-focused summary, not a full IPS. Date filters and sorting use `occurrenceDateTime` only (`occurrenceString` values are displayed but not filterable); dose quantity is shown only if at least one record has one.
+- **Other displayed limitations:** `Composition.type` keeps the LOINC `60591-5` (*Patient summary Document*) and `Composition.title` / SHL `label` are both **"ImmunoLog Immunization Summary"**, so the viewer identifies it as an immunization-focused summary, not a full IPS. Date filters and sorting use `occurrenceDateTime` only (`occurrenceString` values are displayed but not filterable); dose quantity is shown only if at least one record has one.
 
 ---
 
