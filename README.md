@@ -169,7 +169,6 @@ Because the recipient receives the structured record directly, there is no manua
 | `index.html` | OAuth redirect target and the whole app: patient information, grouped/filterable immunization summary, print view, and SMART Health Link + QR sharing. |
 | `health.html` | Static hosting availability check. |
 | `.nojekyll` | Serves files as-is on GitHub Pages. |
-| `prompts/` | Course prompt for the observations/UI work. |
 | `README.md` | This documentation. |
 
 ## 🌐 Publishing your own copy
