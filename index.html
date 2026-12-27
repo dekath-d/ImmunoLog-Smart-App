@@ -64,6 +64,13 @@
       .filters label { width: 100%; }
       .vaccine-table { min-width: 38rem; }
     }
+    @media print {
+      body, main { background: white; padding: 0; margin: 0; border: 0; box-shadow: none; }
+      .filters, #print-summary, #sign-out, #signed-out { display: none !important; }
+      .table-wrap { overflow: visible; }
+      .vaccine-table { min-width: 0; }
+      tr { break-inside: avoid; }
+    }
   </style>
 </head>
 <body>
@@ -83,7 +90,9 @@
         <div><dt>Age</dt><dd id="patient-age"></dd></div>
       </dl>
       <section>
-        <h2>Immunizations</h2>
+        <h2>Immunization Summary</h2>
+        <p>Vaccination records available for this patient.</p>
+        <button id="print-summary" type="button">Print summary</button>
         <div class="filters">
           <label>From date <input id="from-date" type="date"></label>
           <label>To date <input id="to-date" type="date"></label>
@@ -91,7 +100,7 @@
           <button id="clear-filters" type="button">Clear filters</button>
         </div>
         <p id="vaccine-status" class="status" role="status">Loading immunizations…</p>
-        <div id="table-wrap" class="table-wrap" role="region" aria-label="Vaccine overview" tabindex="0" hidden>
+        <div id="table-wrap" class="table-wrap" role="region" aria-label="Patient immunization summary" tabindex="0" hidden>
           <table class="vaccine-table">
             <thead><tr><th scope="col">Name</th><th scope="col">Date</th><th scope="col">Location</th><th scope="col">Performer</th><th scope="col">Status</th><th scope="col" id="dose-heading" hidden>Dose Quantity</th></tr></thead>
             <tbody id="timeline"></tbody>
@@ -135,6 +144,9 @@
         document.getElementById("error").textContent = "We could not load your patient record. Please sign in again.";
       }
     });
+
+    // Print the visible patient information and vaccination summary.
+    document.getElementById("print-summary").addEventListener("click", function () { window.print(); });
 
     document.getElementById("sign-out").addEventListener("click", function (event) {
       event.preventDefault();
@@ -239,7 +251,7 @@
       var unit = quantity && (quantity.unit || quantity.code);
       var dose = quantity && quantity.value != null ? String(quantity.value) + (unit ? " " + unit : "") : "Not recorded";
       var performers = (item.performer || []).map(function (p) { return p.actor && (p.actor.display || p.actor.reference); }).filter(Boolean);
-      var fields = [type.name, vaccineDate(item), item.location && (item.location.display || item.location.reference), performers.join(", "), item.status];
+      var fields = [type.name + (type.code !== "Not recorded" ? " (" + type.code + ")" : ""), vaccineDate(item), item.location && (item.location.display || item.location.reference), performers.join(", "), item.status];
       if (showDose) fields.push(dose);
       var row = document.createElement("tr");
       fields.forEach(function (value) {
